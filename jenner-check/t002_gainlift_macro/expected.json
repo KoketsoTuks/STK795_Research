@@ -1,0 +1,19 @@
+{
+  "_captured_at": "2026-12-14T17:58:15.423968Z",
+  "_captured_run_id": "r_ce1b9e7298fa42d4998a16eddcf2f27b",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set _GAINLIFT was created.",
+    "NOTE: The GainLift macro used"
+  ],
+  "log_does_not_contain": [
+    "ERROR: A character operand",
+    "[JENNER-ERROR",
+    "will stop executing"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

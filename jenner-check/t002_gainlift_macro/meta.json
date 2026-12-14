@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_gainlift_macro",
+  "source_file": "u16288531_Research_Code.sas",
+  "source_blob_sha": "261b650a4ca511cbe7df7b53d0a5bdbf3e60247e",
+  "source_commit": "6cec1e6dc588cfb2eafe4f95c8f3092cd0b769fa",
+  "notes": "Whole script incl. %GainLift macro. Edits: SET SASHELP.HEART -> HEART_MOCK (stand-in rows in autoexec.sas); the optional newer-version URL check (original lines 141-160) removed because it needs outbound network; call adds graphopts=NOGRAPH so the table is produced without graph templates."
+}
