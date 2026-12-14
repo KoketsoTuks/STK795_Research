@@ -1,0 +1,381 @@
+                                                   The Jenner System               17:58 Monday, December 14, 2026     1
+
+                                                 The CONTENTS Procedure
+
+                          Data Set Name        WORK.HEART             Observations          80
+                          Member Type          DATA                   Variables             10
+                          Engine               PARQUET                Indexes               0
+                          Created              12/14/2026 17:58:12    Observation Length    80
+                          Last Modified        12/14/2026 17:58:12    Deleted Observations  0
+                          Protection                                  Compressed            NO
+                          Data Set Type                               Sorted                NO
+                          Label
+                          Encoding             utf-8  Unicode (UTF-8)
+
+
+                                            Engine/Host Dependent Information
+
+Data Set Page Size  8192
+Max Obs per Page    101
+Filename            /tmp/work/r_3e1b5aba757d413aa39f33dea95027f9/work/84ac7f1c-4765-4402-a9a2-18d25072b46c/heart.parquet
+Release Created     1.5.141
+Host Created        LINUX
+Inode Number        3704758
+Access Permission   rw-r--r--
+File Size (bytes)   8047
+
+
+                                      Alphabetic List of Variables and Attributes
+
+                                             #    Variable       Type    Len
+
+                                             3    AgeCHDdiag     Num       8
+                                            10    BMI            Num       8
+                                             7    Cholesterol    Num       8
+                                             8    Diastolic      Num       8
+                                             4    Height         Num       8
+                                             2    Sex            Char      8
+                                             6    Smoking        Num       8
+                                             1    Status         Char      8
+                                             9    Systolic       Num       8
+                                             5    Weight         Num       8
+
+                                                   The Jenner System               17:58 Monday, December 14, 2026     2
+
+                                                   The FREQ Procedure
+
+                                            Status    Frequency     Percent
+                                            -------------------------------
+                                            Alive           43       53.75
+                                            Dead            37       46.25
+
+                                            Sex       Frequency     Percent
+                                            -------------------------------
+                                            Female          40       50.00
+                                            Male            40       50.00
+                                                                                   17:58 Monday, December 14, 2026     3
+
+                                                  The MEANS Procedure
+
+           Variable        N            Mean          Median         Std Dev         Minimum         Maximum
+           -------------------------------------------------------------------------------------------------
+           AgeCHDdiag     80           54.63           54.50            8.62           40.00           69.00
+           Cholesterol    80          221.50          221.50           34.67          166.00          279.00
+           Diastolic      80           87.19           87.50           10.13           70.00          104.00
+           Systolic       80          134.25          134.00           17.33          105.00          164.00
+           Smoking        80           11.81           12.00            7.14            0.00           24.00
+           BMI            80           26.29           25.82            5.05           18.17           38.04
+           -------------------------------------------------------------------------------------------------
+
+                                                                                   17:58 Monday, December 14, 2026     4
+
+                                                   The CORR Procedure
+
+                                       Pearson Correlation Coefficients, N = 80
+                                              Prob > |r| under H0: Rho=0
+
+                           AgeCHDdiag   Cholesterol     Diastolic      Systolic       Smoking           BMI
+
+            AgeCHDdiag        1.00000       0.05782      -0.04266       0.03369      -0.06591      -0.00387
+                                             0.6105        0.7071        0.7667        0.5613        0.9728
+
+            Cholesterol       0.05782       1.00000      -0.05323       0.00822      -0.03871       0.33440
+                               0.6105                      0.6391        0.9423        0.7332        0.0024
+
+            Diastolic        -0.04266      -0.05323       1.00000       0.48422      -0.01612       0.12929
+                               0.7071        0.6391                      <.0001        0.8872        0.2530
+
+            Systolic          0.03369       0.00822       0.48422       1.00000      -0.01035      -0.05965
+                               0.7667        0.9423        <.0001                      0.9274        0.5992
+
+            Smoking          -0.06591      -0.03871      -0.01612      -0.01035       1.00000      -0.10429
+                               0.5613        0.7332        0.8872        0.9274                      0.3572
+
+            BMI              -0.00387       0.33440       0.12929      -0.05965      -0.10429       1.00000
+                               0.9728        0.0024        0.2530        0.5992        0.3572
+                                                                                   17:58 Monday, December 14, 2026     5
+
+                                                   The REG Procedure
+                                                     Model: MODEL1                                                      
+                                                Dependent Variable: BMI                                                 
+
+                                         Number of Observations Read        80
+                                         Number of Observations Used        80
+
+                                                 Analysis of Variance                        
+
+                                                       Sum of      Mean
+                          Source                 DF     Squares    Square   F Value    Pr > F
+                          ---------------  --------  ----------  --------  --------  --------
+                          Model                   5   332.07102  66.41420      2.93    0.0182
+                          Error                  74  1679.50117  22.69596                    
+                          Corrected Total        79  2011.57219                              
+
+                               Root MSE             4.76403    R-Square            0.1651
+                               Dependent Mean      26.28774    Adj R-Sq            0.1087
+                               Coeff Var           18.12262
+
+                                                  Parameter Estimates                                 
+
+                                         Parameter  Standard                                  Variance
+                  Variable           DF   Estimate     Error   t Value  Pr > |t|  Tolerance  Inflation
+                  -----------  --------  ---------  --------  --------  --------  ---------  ---------
+                  Intercept           1   13.18320   7.19612      1.83    0.0710          .          0
+                  AgeCHDdiag          1   -0.00824   0.06258     -0.13    0.8956    0.98734    1.01282
+                  Cholesterol         1    0.05027   0.01552      3.24    0.0018    0.99152    1.00855
+                  Diastolic           1    0.11455   0.06072      1.89    0.0631    0.75885    1.31778
+                  Systolic            1   -0.05077   0.03545     -1.43    0.1563    0.76160    1.31303
+                  Smoking             1   -0.06353   0.07525     -0.84    0.4012    0.99400    1.00604
+
+                                                  Logistic regression              17:58 Monday, December 14, 2026     6
+
+                                                 The LOGISTIC Procedure
+                                                   Model Information             
+
+                                      Data Set                   WORK.HEART      
+                                      Response Variable          Status          
+                                      Number of Response Levels  2               
+                                      Model                      binary logit    
+                                      Optimization Technique     Fisher's scoring
+
+                                         Number of Observations Read        80
+                                         Number of Observations Used        80
+
+                                                    Response Profile            
+                                         Probability modeled is Status='Alive'  
+
+                                        Ordered Value  Status    Total Frequency
+                                        -------------  --------  ---------------
+                                                    1  Alive                  43
+                                                    2  Dead                   37
+
+                                                Class Level Information       
+
+                                                              Design Variables
+                                          Class     Value                     
+                                          --------  --------  ----------------
+                                          Sex       Female                   1
+                                                    Male                     0
+
+                                               Model Convergence Status           
+
+                                     Convergence criterion (GCONV=1E-8) satisfied.
+
+                                                 Model Fit Statistics                
+
+                                  Criterion  Intercept Only  Intercept and Covariates
+                                  ---------  --------------  ------------------------
+                                  AIC               112.453                   112.653
+                                  SC                114.835                   131.709
+                                  -2 Log L          110.453                    96.653
+
+                                         Testing Global Null Hypothesis: BETA=0      
+
+                                   Test              Chi-Square        DF  Pr > ChiSq
+                                   ----------------  ----------  --------  ----------
+                                   Likelihood Ratio     13.8002         7      0.0549
+                                   Score                12.9203         7      0.0741
+                                   Wald                 11.2772         7      0.1270
+
+                                               Type 3 Analysis of Effects            
+
+                                   Effect             DF  Wald Chi-Square  Pr > ChiSq
+                                   -----------  --------  ---------------  ----------
+                                   Sex                 1           0.0733      0.7866
+                                   AgeCHDdiag          1           8.5900      0.0034
+                                   Diastolic           1           0.0383      0.8449
+                                   Systolic            1           2.8435      0.0917
+                                   BMI                 1           0.0753      0.7838
+                                   Smoking             1           0.0002      0.9891
+                                   Cholesterol         1           0.0812      0.7757
+
+                                        Analysis of Maximum Likelihood Estimates                       
+
+                 Parameter                    DF  Estimate  Standard Error  Wald Chi-Square  Pr > ChiSq
+                 -----------  --------  --------  --------  --------------  ---------------  ----------
+                 Intercept                     1   -0.4419          3.3310           0.0176      0.8945
+                 Sex          Female           1   -0.1347          0.4977           0.0733      0.7866
+                 AgeCHDdiag                    1    0.0897          0.0306           8.5900      0.0034
+                 Diastolic                     1  -0.00568          0.0290           0.0383      0.8449
+                 Systolic                      1   -0.0284          0.0169           2.8435      0.0917
+                 BMI                           1   -0.0148          0.0541           0.0753      0.7838
+                 Smoking                       1  4.749E-4          0.0348           0.0002      0.9891
+                 Cholesterol                   1   0.00220         0.00773           0.0812      0.7757
+
+                                                  Odds Ratio Estimates                     
+
+                                                                 95% Wald Confidence Limits
+                             Effect              Point Estimate                            
+                             ------------------  --------------  ------------  ------------
+                             Sex Female vs Male           0.874         0.329         2.318
+                             AgeCHDdiag                   1.094         1.030         1.162
+                             Diastolic                    0.994         0.939         1.053
+                             Systolic                     0.972         0.940         1.005
+                             BMI                          0.985         0.886         1.095
+                             Smoking                      1.000         0.935         1.071
+                             Cholesterol                  1.002         0.987         1.017
+
+                             Association of Predicted Probabilities and Observed Responses
+
+                             Percent Concordant      72.5  Somers' D     0.449
+                             Percent Discordant      27.5  Gamma         0.449
+                             Percent Tied             0.0  Tau-a         0.226
+                             Pairs                   1591  c             0.725
+
+                                              Stepwise Logistic regression         17:58 Monday, December 14, 2026     7
+
+                                                 The LOGISTIC Procedure
+                                                   Model Information             
+
+                                      Data Set                   WORK.HEART      
+                                      Response Variable          Status          
+                                      Number of Response Levels  2               
+                                      Model                      binary logit    
+                                      Optimization Technique     Fisher's scoring
+
+                                         Number of Observations Read        80
+                                         Number of Observations Used        80
+
+                                                    Response Profile            
+                                         Probability modeled is Status='Alive'  
+
+                                        Ordered Value  Status    Total Frequency
+                                        -------------  --------  ---------------
+                                                    1  Alive                  43
+                                                    2  Dead                   37
+
+                                                Class Level Information       
+
+                                                              Design Variables
+                                          Class     Value                     
+                                          --------  --------  ----------------
+                                          Sex       Female                   1
+                                                    Male                     0
+
+                                               Step 0. Intercept entered:
+
+                                               Model Convergence Status           
+
+                                     Convergence criterion (GCONV=1E-8) satisfied.
+
+                                                   -2 Log L = 110.453
+
+                                                Residual Chi-Square Test    
+
+                                            Chi-Square        DF  Pr > ChiSq
+                                            ----------  --------  ----------
+                                               12.9203         7      0.0741
+
+                                           Step 1. Effect AgeCHDdiag entered:
+
+                                               Model Convergence Status           
+
+                                     Convergence criterion (GCONV=1E-8) satisfied.
+
+                                                 Model Fit Statistics                
+
+                                  Criterion  Intercept Only  Intercept and Covariates
+                                  ---------  --------------  ------------------------
+                                  AIC               112.453                   105.364
+                                  SC                114.835                   110.128
+                                  -2 Log L          110.453                   101.364
+
+                                         Testing Global Null Hypothesis: BETA=0      
+
+                                   Test              Chi-Square        DF  Pr > ChiSq
+                                   ----------------  ----------  --------  ----------
+                                   Likelihood Ratio      9.0894         1      0.0026
+                                   Score                 8.7717         1      0.0031
+                                   Wald                  8.1538         1      0.0043
+
+                                                Residual Chi-Square Test    
+
+                                            Chi-Square        DF  Pr > ChiSq
+                                            ----------  --------  ----------
+                                                4.6304         6      0.5920
+
+                                            Step 2. Effect Systolic entered:
+
+                                               Model Convergence Status           
+
+                                     Convergence criterion (GCONV=1E-8) satisfied.
+
+                                                 Model Fit Statistics                
+
+                                  Criterion  Intercept Only  Intercept and Covariates
+                                  ---------  --------------  ------------------------
+                                  AIC               112.453                   102.939
+                                  SC                114.835                   110.085
+                                  -2 Log L          110.453                    96.939
+
+                                         Testing Global Null Hypothesis: BETA=0      
+
+                                   Test              Chi-Square        DF  Pr > ChiSq
+                                   ----------------  ----------  --------  ----------
+                                   Likelihood Ratio     13.5144         2      0.0012
+                                   Score                12.6648         2      0.0018
+                                   Wald                 11.1016         2      0.0039
+
+                                                Residual Chi-Square Test    
+
+                                            Chi-Square        DF  Pr > ChiSq
+                                            ----------  --------  ----------
+                                                0.2845         5      0.9979
+
+                NOTE: No (additional) effects met the 0.05 significance level for entry into the model.
+
+                                             Summary of Stepwise Selection                                   
+
+                            Effect
+               Step  Entered     Removed         DF  Number In  Score Chi-Square  Wald Chi-Square  Pr > ChiSq
+           --------  ----------  --------  --------  ---------  ----------------  ---------------  ----------
+                  1  AgeCHDdiag                   1          1            8.7717                       0.0031
+                  2  Systolic                     1          2            4.3498                       0.0370
+
+                                                   Variables Selected
+
+                                                   Variable  
+                                                   ----------
+                                                   AgeCHDdiag
+                                                   Systolic  
+
+                                       Analysis of Maximum Likelihood Estimates                  
+
+                      Parameter         DF  Estimate  Standard Error  Wald Chi-Square  Pr > ChiSq
+                      ----------  --------  --------  --------------  ---------------  ----------
+                      Intercept          1   -0.7435          2.3304           0.1018      0.7497
+                      AgeCHDdiag         1    0.0901          0.0304           8.7764      0.0031
+                      Systolic           1   -0.0298          0.0146           4.1826      0.0408
+
+                                                  Odds Ratio Estimates                 
+
+                                                             95% Wald Confidence Limits
+                                 Effect      Point Estimate                            
+                                 ----------  --------------  ------------  ------------
+                                 AgeCHDdiag           1.094         1.031         1.162
+                                 Systolic             0.971         0.943         0.999
+
+                             Association of Predicted Probabilities and Observed Responses
+
+                             Percent Concordant      71.8  Somers' D     0.437
+                             Percent Discordant      28.2  Gamma         0.437
+                             Percent Tied             0.0  Tau-a         0.220
+                             Pairs                   1591  c             0.718
+
+                                              Stepwise Logistic regression         17:58 Monday, December 14, 2026     8
+
+                                                   The FREQ Procedure
+
+                                               Table of _INTO_ by _FROM_
+
+                               _INTO_(Formatted Value of the Predicted Response)
+                                         _FROM_(Formatted Value of the Observed Response)
+
+                               Frequency|Alive   |Dead    |  Total
+                               ---------+--------+--------+
+                               Alive    |     27 |     16 |     43
+                               ---------+--------+--------+
+                               Dead     |     16 |     21 |     37
+                               ---------+--------+--------+
+                               Total          43       37       80
+

@@ -1,0 +1,699 @@
+1          options obs=100; /* cap input rows for the captured run */
+NOTE: Option OBS changed to 100.
+2
+3          /* stand-in for SASHELP.HEART: 80 deterministic rows with the same variable names */
+4          data heart_mock;
+5            length Status $8 Sex $8;
+6            do i = 1 to 80;
+7              Sex = ifc(mod(i,2)=0, 'Female', 'Male');
+8              AgeCHDdiag = 40 + mod(i*7, 30);
+9              Height = 60 + mod(i*5, 14);
+10             Weight = 120 + mod(i*13, 90);
+11             Smoking = mod(i*3, 25);
+12             Cholesterol = 160 + mod(i*17, 120);
+13             Diastolic = 70 + mod(i*11, 35);
+14             Systolic = 105 + mod(i*19, 60);
+15             if mod(i*7 + floor(i/3), 5) < 2 or (Systolic > 150 and mod(i,2)=0) then Status = 'Dead'; else Status = 'Alive';
+16             output;
+17           end;
+18           drop i;
+19         run;
+
+NOTE: The data set WORK.HEART_MOCK has 80 observations and 9 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+20
+21         *Binary classification using logistic regression;
+22
+23         *Template for the stepwise confusion matrix;
+24         PROC TEMPLATE;
+25         DEFINE CROSSTABS BASE.FREQ.CROSSTABFREQS;
+26         	DEFINE HEADER MYHEADER;
+27         	TEXT 'Confusion Matrix';
+28         	END;
+29         	DEFINE HEADER ROWSHEADER;
+30         	TEXT 'Predicted values';
+31         	END;
+32         	DEFINE HEADER COLSHEADER;
+33         	TEXT 'Actual class';
+34         	END;
+35
+36         rows_header=ROWSHEADER;
+37         cols_header=COLSHEADER;
+38         header MYHEADER;
+39
+40         END;
+41         RUN;
+NOTE: CROSSTABS 'BASE.freq.CROSSTABFREQS' has been saved to: SASUSER.TEMPLAT
+NOTE: PROCEDURE TEMPLATE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+42
+43         *Prepare data;
+44         DATA HEART(where=(AgeCHDdiag is not null)) ;
+45         SET HEART_MOCK;
+46         BMI=(WEIGHT/HEIGHT**2)*703;
+47         if Height = . then delete;
+48         if Weight = . then delete;
+49         if Smoking = . then delete;
+50         if cholesterol = . then delete;
+51         RUN;
+
+NOTE: There were 80 observations read from the data set WORK.HEART_MOCK.
+NOTE: The data set WORK.HEART has 80 observations and 10 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+52
+53         PROC CONTENTS DATA=HEART;
+54         RUN;
+NOTE: PROCEDURE CONTENTS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+55
+56         *frequencies;
+57         PROC FREQ DATA=HEART;
+58         TABLE Status Sex / NOCUM;
+59         RUN;
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+60
+61         *descriptive statistics;
+62         Title '';
+63         PROC MEANS DATA=HEART MAXDEC=2 N Mean Median stddev Min Max;
+64         VAR AgeCHDdiag Cholesterol Diastolic Systolic Smoking BMI;
+65         RUN;
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+66
+67         *correlations between variables;
+68         PROC CORR DATA=HEART NOSIMPLE;
+69         VAR AgeCHDdiag Cholesterol Diastolic Systolic Smoking BMI ;
+70         RUN;
+NOTE: PROCEDURE CORR used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+71
+72         *multicollinearity diagnostics;
+73         PROC REG DATA=HEART Plots=None;
+74         MODEL BMI = AgeCHDdiag Cholesterol Diastolic Systolic Smoking / VIF TOL;
+75         RUN;
+76
+77         /*logistic regression */
+78         Title 'Logistic regression';
+79         PROC LOGISTIC DATA=HEART;
+NOTE: PROCEDURE REG used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+80         	CLASS Sex
+81         		/ PARAM=ref;
+82         	MODEL Status(EVENT='Alive')=Sex AgeCHDdiag Diastolic Systolic BMI
+83         		Smoking Cholesterol / LINK=logit TECHNIQUE=fisher;
+84         RUN;
+NOTE: PROCEDURE LOGISTIC used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+85
+86         Title 'Stepwise Logistic regression';
+87         PROC LOGISTIC DATA=HEART;
+88         	CLASS Sex
+89         		/ PARAM=ref;
+90         	MODEL Status(EVENT='Alive')=Sex AgeCHDdiag Diastolic Systolic BMI
+91         		Smoking Cholesterol / SELECTION=stepwise LINK=logit  OUTROC=test_roc TECHNIQUE=fisher;
+92         		OUTPUT OUT=stepwisepredicted P=P PREDPROBS=I;
+93         RUN;
+NOTE: The data set WORK.STEPWISEPREDICTED has 80 observations and 16 variables.
+NOTE: The data set WORK.TEST_ROC has 90 observations and 8 variables.
+NOTE: PROCEDURE LOGISTIC used (Total process time):
+      real time           0.23 seconds
+      cpu time            0.21 seconds
+      
+
+94
+95         *confusion matrix;
+96         PROC FREQ DATA=stepwisepredicted;
+97         TABLES _INTO_*_FROM_ / NOPERCENT NOCUM NOCOL NOROW ;
+98         RUN;
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+99
+100        *cumulative gains and lift charts;
+101        %macro oneplot(oneplot);
+102             %if %upcase(%substr(&oneplot,1,2))=GA %then %do;
+103               %let _title="Gain"; %let _yvar=Gain;
+104               %let _baseline=BaseGain;
+105               %let _best=BestGain;
+106             %end;
+107             %else %if %upcase(%substr(&oneplot,1,2))=CL %then %do;
+108               %let _title="Cumulative Lift"; %let _yvar=CumLift;
+109               %let _baseline=BaseCumLift;
+110               %let _best=BestCumLift;
+111             %end;
+112             %else %if %upcase(%substr(&oneplot,1,2))=LI %then %do;
+113               %let _title="Lift"; %let _yvar=Lift;
+114               %let _baseline=BaseLift;
+115               %let _best=BestLift;
+116             %end;
+117             %else %if %upcase(%substr(&oneplot,1,2))=CC %then %do;
+118               %let _title="Cumulative Percent Captured"; %let _yvar=CumPctCaptured;
+119               %let _baseline=BaseCumPctCaptured;
+120               %let _best=BestCumPctCaptured;
+121             %end;
+122             %else %if %upcase(%substr(&oneplot,1,2))=PC %then %do;
+123               %let _title="Percent Captured"; %let _yvar=PctCaptured;
+124               %let _baseline=BasePctCaptured;
+125               %let _best=BestPctCaptured;
+126             %end;
+127             %else %if %upcase(%substr(&oneplot,1,2))=CR %then %do;
+128               %let _title="Cumulative Percent Response"; %let _yvar=CumPctResp;
+129               %let _baseline=BaseCumPctResp;
+130               %let _best=BestCumPctResp;
+131             %end;
+132             %else %if %upcase(%substr(&oneplot,1,2))=PR %then %do;
+133               %let _title="Percent Response"; %let _yvar=PctResp;
+134               %let _baseline=BasePctResp;
+135               %let _best=BestPctResp;
+136             %end;
+137             %else %do;
+138               %put ERROR: Valid PLOTS= values are GAIN, CLIFT, LIFT, CCAPT, PCAPT, CRESP, or PRESP;
+139               %goto exit;
+140             %end;
+141             proc sgrender data=&out template=GainLiftPlot;
+142               run;
+143             %exit:
+144        %mend oneplot;
+145
+146        /* ------------------------------------------------------------------------------ */
+147
+148        %macro GainLift(version, data=_last_, response=, p=, event=,
+149               plots=, groups=20, xaxis=SelectedPct, tableopts=TABLE NOBEST NOBASE,
+150               graphopts=LINE PANEL GRID BEST BASE, out=_GainLift);
+151
+152        %let time = %sysfunc(datetime());
+153        %let _version=1.1;
+154        %if &version ne %then %put GainLift macro Version &_version;
+155
+156        %if &data=_last_ %then %let data=&syslast;
+157        %let _opts = %sysfunc(getoption(notes))
+158                    _last_=%sysfunc(getoption(_last_));
+159        %if &version ne debug %then %str(options nonotes;);
+160
+161
+162          /* DATA= data set option must be specified and must exist */
+163          %if &data= or %sysfunc(exist(&data)) ne 1 %then %do;
+164            %put ERROR: DATA= data set not specified or not found.;
+165            %goto exit;
+166          %end;
+167          /* RESPONSE= check */
+168          %if &response= %then %do;
+169            %put ERROR: The RESPONSE= parameter is required.;
+170            %goto exit;
+171          %end;
+172          /* P= check */
+173          %if &p= %then %do;
+174            %put ERROR: The P= parameter is required.;
+175            %goto exit;
+176          %end;
+177          /* EVENT= check */
+178          %if &EVENT= %then %do;
+179            %put ERROR: The EVENT= parameter is required.;
+180            %goto exit;
+181          %end;
+182          /* GROUPS= check */
+183          %if &groups ne 10 and &groups ne 20 %then %do;
+184            %put ERROR: GROUPS= must be 10 or 20;
+185            %goto exit;
+186          %end;
+187          /* XAXIS check */
+188          %if       %upcase(%substr(&xaxis,1,1))=G %then %let _xvar=_grp;
+189          %else %if %upcase(%substr(&xaxis,1,1))=S %then %let _xvar=SelectedPct;
+190          %else %if %upcase(%substr(&xaxis,1,1))=P %then %let _xvar=Percentile;
+191          %else %do;
+192            %put ERROR: XAXIS= must be GROUPNUM or PERCENTILE or SELECTEDPCT;
+193            %goto exit;
+194          %end;
+195          /* GRAPHOPTS */
+196          %let graph=L;
+197          %let grid=ON;
+198          %let panel=Y;
+199          %let base=1;
+200          %let best=1;
+201          %let i=1;
+202          %do %while (%scan(&graphopts,&i) ne %str() );
+203             %let arg&i=%scan(&graphopts,&i);
+204             %if %upcase(&&arg&i)=PANEL %then %let panel=Y;
+205             %else %if %upcase(&&arg&i)=NOPANEL %then %let panel=N;
+206             %else %if %upcase(&&arg&i)=GRID %then %let grid=ON;
+207             %else %if %upcase(&&arg&i)=NOGRID %then %let grid=OFF;
+208             %else %if %upcase(&&arg&i)=BASE %then %let base=1;
+209             %else %if %upcase(&&arg&i)=NOBASE %then %let base=0;
+210             %else %if %upcase(&&arg&i)=BEST %then %let best=1;
+211             %else %if %upcase(&&arg&i)=NOBEST %then %let best=0;
+212             %else %if %upcase(&&arg&i)=NOGRAPH %then %let graph=N;
+213             %else %if %upcase(&&arg&i)=LINE %then %let graph=L;
+214             %else %if %upcase(&&arg&i)=BAR %then %let graph=B;
+215             %else %do;
+216               %put ERROR: Valid GRAPHOPTS= values are LINE, BAR, NOGRAPH, PANEL, NOPANEL, GRID, NOGRID, BASE, NOBASE, BEST, NOBEST;
+217               %goto exit;
+218             %end;
+219             %let i=%eval(&i+1);
+220          %end;
+221          /* TABLEOPTS */
+222          %let table=1;
+223          %let tabbase=0;
+224          %let tabbest=0;
+225          %let i=1;
+226          %do %while (%scan(&tableopts,&i) ne %str() );
+227             %let arg&i=%scan(&tableopts,&i);
+228             %if %upcase(&&arg&i)=TABLE %then %let table=1;
+229             %else %if %upcase(&&arg&i)=NOTABLE %then %let table=0;
+230             %else %if %upcase(&&arg&i)=BASE %then %let tabbase=1;
+231             %else %if %upcase(&&arg&i)=NOBASE %then %let tabbase=0;
+232             %else %if %upcase(&&arg&i)=BEST %then %let tabbest=1;
+233             %else %if %upcase(&&arg&i)=NOBEST %then %let tabbest=0;
+234             %else %do;
+235               %put ERROR: Valid TABLEOPTS= values are TABLE, NOTABLE, BASE, NOBASE, BEST, NOBEST;
+236               %goto exit;
+237             %end;
+238             %let i=%eval(&i+1);
+239          %end;
+240          %if &plots ne %then %let panel=N;
+241
+242        /* ----------------- Compute group statistics ----------------- */
+243          ods exclude all;
+244          ods output nlevels=_nlvls;
+245          proc freq data=&data nlevels;
+246           where missing(&response) ne 1;
+247           table &response;
+248           run;
+249          ods select all;
+250          data _null_;
+251           set _nlvls;
+252           call symput ("nlvls",nlevels);
+253           run;
+254          %if &nlvls ne 2 %then %do;
+255           %put ERROR: Response variable, &response, must have exactly two levels.;
+256           %goto exit;
+257          %end;
+258          proc rank data=&data out=_ranks groups=&groups;
+259           var &p; ranks _rp;
+260           run;
+261          data _ranks;
+262           set _ranks;
+263           if &response=&event then _y=1; else _y=0;
+264           _grp=&groups-_rp;
+265           run;
+266          proc summary data=_ranks;
+267           class _grp; var _y;
+268           output out=_EvntProp mean=EvntProp sum=EvntCnt;
+269           run;
+270          data _missgrps;                     * Add any missing groups and set;
+271           do _grp=.,1 to &groups;            * statistics to zero in missing groups;
+272             _freq_=0; EvntProp=0; EvntCnt=0; output;
+273           end;
+274           run;
+275          data _EvntProp;
+276           merge _missgrps _EvntProp;
+277           by _grp;
+278           run;
+279          data &out;
+280           set _EvntProp nobs=_n;
+281           length PctRange $ 8;
+282           retain NObs TotEvntpct TotEvntCnt NumGroups EvntsLeft;
+283           if _n_=1 then do;
+284            NObs=_freq_; TotEvntPct=EvntProp*100; TotEvntCnt=EvntCnt;
+285            NumGroups=_n-1;
+286            EvntsLeft=TotEvntCnt;
+287            delete;
+288           end;
+289           else do;
+290            SelectedPct=_grp*100/NumGroups;
+291            Percentile=100-(_grp-1)*100/NumGroups;
+292            PctRange=cats(Percentile," - ",Percentile-100/NumGroups);
+293            CumEvntCnt+EvntCnt;
+294            CumGrpCnt+_freq_;
+295            BestEvntCnt=ifn(EvntsLeft>_freq_,_freq_,EvntsLeft);
+296            CumBestEvntCnt+BestEvntCnt;
+297            EvntsLeft=EvntsLeft-BestEvntCnt;
+298
+299            /* Percent Response */
+300            PctResp=100*EvntProp;
+301            BasePctResp=TotEvntPct;
+302            if _freq_=0 then BestPctResp=0; else
+303            BestPctResp=100*BestEvntCnt/_freq_;
+304
+305            /* Cumulative Percent Response */
+306            if CumGrpCnt=0 then CumPctResp=0; else
+307            CumPctResp=100*(CumEvntCnt/CumGrpCnt);
+308            BaseCumPctResp=TotEvntPct;
+309            BestCumPctResp=100*(CumBestEvntCnt/CumGrpCnt);
+310
+311            /* Percent Captured */
+312            PctCaptured=100*(EvntCnt/TotEvntCnt);
+313            BasePctCaptured=100*_freq_/NObs;
+314            BestPctCaptured=100*(BestEvntCnt/TotEvntCnt);
+315
+316            /* Cumulative Percent Captured */
+317            CumPctCaptured=100*(CumEvntCnt/TotEvntCnt);
+318            BaseCumPctCaptured=100*CumGrpCnt/NObs;
+319            BestCumPctCaptured=100*(CumBestEvntCnt/TotEvntCnt);
+320
+321            /* Lift */
+322            Lift=PctResp/TotEvntPct;
+323            BaseLift=1;
+324            BestLift=BestPctResp/TotEvntPct;
+325
+326            /* Cumulative Lift */
+327            CumLift=CumPctResp/TotEvntPct;
+328            BaseCumLift=1;
+329            BestCumLift=BestCumPctResp/TotEvntPct;
+330
+331            /* Gain */
+332            Gain=100*abs(CumLift-1);
+333            BaseGain=0;
+334            BestGain=100*abs(BestCumLift-1);
+335
+336            drop _type_;
+337           end;
+338           label selectedpct="Depth"
+339                 PctRange="Percentile Range"
+340                 CumLift="Cumulative Lift"
+341                 PctCaptured="Percent Captured"
+342                 _grp="Group"
+343                 _freq_="Group Size"
+344                 EvntCnt="Number of Events"
+345                  BestEvntCnt="Best Possible Number of Events"
+346                  CumEvntCnt="Cumulative Number of Events"
+347                  CumBestEvntCnt="Best Possible Cumulative Number of Events"
+348                 PctResp="Percent Response"
+349                  BasePctResp="Baseline Percent Response"
+350                  BestPctResp="Best Possible Percent Response"
+351                 CumPctResp="Cumulative Percent Response"
+352                  BaseCumPctResp="Baseline Cumulative Percent Response"
+353                  BestCumPctResp="Best Possible Cumulative Percent Response"
+354                 PctCaptured="Percent Captured"
+355                  BasePctCaptured="Baseline Percent Captured"
+356                  BestPctCaptured="Best Possible Percent Captured"
+357                 CumPctCaptured="Cumulative Percent Captured"
+358                  BaseCumPctCaptured="Baseline Cumulative Percent Captured"
+359                  BestCumPctCaptured="Best Possible Cumulative Percent Captured"
+360                 CumLift="Cumulative Lift"
+361                  BaseCumLift="Baseline Cumulative Lift"
+362                  BestCumLift="Best Possible Cumulative Lift"
+363                  BaseLift="Baseline Lift"
+364                  BestLift="Best Possible Lift"
+365                  BaseGain="Baseline Gain"
+366                  BestGain="Best Possible Gain"
+367                 ;
+368           run;
+369           options notes;
+370           %put NOTE: The data set %upcase(&out) was created.;
+371           %if &version ne debug %then options nonotes;;
+372
+373        /* Statistics table */
+374        %if &table %then %do;
+375        proc print data=&out label;
+376          id SelectedPct;
+377          var PctRange _freq_
+378            EvntCnt CumEvntCnt
+379              %if &tabbest %then BestEvntCnt;
+380            PctResp
+381              %if &tabbase %then BasePctResp;
+382              %if &tabbest %then BestPctResp;
+383            CumPctResp
+384              %if &tabbase %then BaseCumPctResp;
+385              %if &tabbest %then BestCumPctResp;
+386            PctCaptured
+387              %if &tabbase %then BasePctCaptured;
+388              %if &tabbest %then BestPctCaptured;
+389            CumPctCaptured
+390              %if &tabbase %then BaseCumPctCaptured;
+391              %if &tabbest %then BestCumPctCaptured;
+392            Lift
+393              %if &tabbase %then BaseLift;
+394              %if &tabbest %then BestLift;
+395            CumLift
+396              %if &tabbase %then BaseCumLift;
+397              %if &tabbest %then BestCumLift;
+398            Gain
+399              %if &tabbase %then BaseGain;
+400              %if &tabbest %then BestGain;
+401          ;
+402          sum _freq_ EvntCnt;
+403          run;
+404        %end;
+405
+406        /* ----------------- Graph templates ----------------- */
+407           %if %upcase(%substr(&graph,1,1))=N %then %goto exit;
+408           proc template;
+409              define statgraph GainLiftPanel;
+410              mvar _xvar;
+411              begingraph / designheight=defaultdesignwidth;
+412                 layout lattice / rows=4 columns=2 columndatarange=union;
+413
+414                    column2headers;
+415                      entry textattrs=(weight=bold) "Cumulative";
+416                      entry textattrs=(weight=bold) "NonCumulative";
+417                    endcolumn2headers;
+418                    rowheaders;
+419                      entry textattrs=(weight=bold) '%Response';
+420                      entry textattrs=(weight=bold) '%Captured';
+421                      entry textattrs=(weight=bold) "Lift";
+422                      entry textattrs=(weight=bold) "Gain";
+423                    endrowheaders;
+424
+425                    columnaxes;
+426                      columnaxis / griddisplay=&grid
+427                                   discreteopts=(tickvaluefitpolicy=thin);
+428                      columnaxis / griddisplay=&grid
+429                                   discreteopts=(tickvaluefitpolicy=thin);
+430                    endcolumnaxes;
+431
+432                 *Row 1 - %Response;
+433                    layout overlay / yaxisopts=(display=(line ticks tickvalues)
+434                           griddisplay=&grid);
+435                      %if %upcase(%substr(&graph,1,1))=L %then %do;
+436                        %if &Base %then
+437                         seriesplot y=BaseCumPctResp x=_xvar / lineattrs=GraphData2;;
+438                        %if &Best %then
+439                         seriesplot y=BestCumPctResp x=_xvar / lineattrs=GraphData3;;
+440                        seriesplot y=CumPctResp     x=_xvar / lineattrs=GraphData1;
+441                      %end;
+442                      %else %do;
+443                        barchartparm y=CumPctResp     x=_xvar;
+444                        %if &Base %then
+445                         seriesplot y=BaseCumPctResp x=_xvar / lineattrs=GraphData2;;
+446                        %if &Best %then
+447                         seriesplot y=BestCumPctResp x=_xvar / lineattrs=GraphData3;;
+448                      %end;
+449                      endlayout;
+450
+451                    layout overlay / yaxisopts=(display=(line ticks tickvalues)
+452                           griddisplay=&grid);
+453                      %if %upcase(%substr(&graph,1,1))=L %then %do;
+454                        %if &Base %then
+455                         seriesplot y=BasePctResp x=_xvar / name="Baseline" legendlabel="Baseline" lineattrs=GraphData2;;
+456                        %if &Best %then
+457                         seriesplot y=BestPctResp x=_xvar / name="Best" legendlabel="Best Possible" lineattrs=GraphData3;;
+458                        seriesplot y=PctResp     x=_xvar / lineattrs=GraphData1;
+459                      %end;
+460                      %else %do;
+461                        barchartparm y=PctResp     x=_xvar;
+462                        %if &Base %then
+463                         seriesplot y=BasePctResp x=_xvar / name="Baseline" legendlabel="Baseline" lineattrs=GraphData2;;
+464                        %if &Best %then
+465                         seriesplot y=BestPctResp x=_xvar / name="Best" legendlabel="Best Possible" lineattrs=GraphData3;;
+466                      %end;
+467                      endlayout;
+468
+469                 *Row 2 - %Captured;
+470                    layout overlay / yaxisopts=(display=(line ticks tickvalues)
+471                           griddisplay=&grid);
+472                      %if %upcase(%substr(&graph,1,1))=L %then %do;
+473                        %if &Base %then
+474                         seriesplot y=BaseCumPctCaptured x=_xvar / lineattrs=GraphData2;;
+475                        %if &Best %then
+476                         seriesplot y=BestCumPctCaptured x=_xvar / lineattrs=GraphData3;;
+477                        seriesplot y=CumPctCaptured     x=_xvar / lineattrs=GraphData1;
+478                      %end;
+479                      %else %do;
+480                        barchartparm y=CumPctCaptured     x=_xvar;
+481                        %if &Base %then
+482                         seriesplot y=BaseCumPctCaptured x=_xvar / lineattrs=GraphData2;;
+483                        %if &Best %then
+484                         seriesplot y=BestCumPctCaptured x=_xvar / lineattrs=GraphData3;;
+485                      %end;
+486                      endlayout;
+487
+488                    layout overlay / yaxisopts=(display=(line ticks tickvalues)
+489                           griddisplay=&grid);
+490                      %if %upcase(%substr(&graph,1,1))=L %then %do;
+491                        %if &Base %then
+492                         seriesplot y=BasePctCaptured x=_xvar / lineattrs=GraphData2;;
+493                        %if &Best %then
+494                         seriesplot y=BestPctCaptured x=_xvar / lineattrs=GraphData3;;
+495                        seriesplot y=PctCaptured     x=_xvar / lineattrs=GraphData1;
+496                      %end;
+497                      %else %do;
+498                        barchartparm y=PctCaptured     x=_xvar;
+499                        %if &Base %then
+500                         seriesplot y=BasePctCaptured x=_xvar / lineattrs=GraphData2;;
+501                        %if &Best %then
+502                         seriesplot y=BestPctCaptured x=_xvar / lineattrs=GraphData3;;
+503                      %end;
+504                      endlayout;
+505
+506                 *Row 3 - Lift;
+507                    layout overlay / yaxisopts=(display=(line ticks tickvalues)
+508                           griddisplay=&grid);
+509                      %if %upcase(%substr(&graph,1,1))=L %then %do;
+510                        %if &Base %then
+511                         seriesplot y=BaseCumLift x=_xvar / lineattrs=GraphData2;;
+512                        %if &Best %then
+513                         seriesplot y=BestCumLift x=_xvar / lineattrs=GraphData3;;
+514                        seriesplot y=CumLift     x=_xvar / lineattrs=GraphData1;
+515                      %end;
+516                      %else %do;
+517                        barchartparm y=CumLift     x=_xvar;
+518                        %if &Base %then
+519                         seriesplot y=BaseCumLift x=_xvar / lineattrs=GraphData2;;
+520                        %if &Best %then
+521                         seriesplot y=BestCumLift x=_xvar / lineattrs=GraphData3;;
+522                      %end;
+523                      endlayout;
+524
+525                    layout overlay / yaxisopts=(display=(line ticks tickvalues)
+526                           griddisplay=&grid);
+527                      %if %upcase(%substr(&graph,1,1))=L %then %do;
+528                        %if &Base %then
+529                         seriesplot y=BaseLift x=_xvar / lineattrs=GraphData2;;
+530                        %if &Best %then
+531                         seriesplot y=BestLift x=_xvar / lineattrs=GraphData3;;
+532                        seriesplot y=Lift     x=_xvar / lineattrs=GraphData1;
+533                      %end;
+534                      %else %do;
+535                        barchartparm y=Lift     x=_xvar;
+536                        %if &Base %then
+537                         seriesplot y=BaseLift x=_xvar / lineattrs=GraphData2;;
+538                        %if &Best %then
+539                         seriesplot y=BestLift x=_xvar / lineattrs=GraphData3;;
+540                      %end;
+541                      endlayout;
+542
+543                 *Row 4 - Gain;
+544                    layout overlay / yaxisopts=(display=(line ticks tickvalues)
+545                           griddisplay=&grid);
+546                      %if %upcase(%substr(&graph,1,1))=L %then %do;
+547                        %if &Base %then
+548                         seriesplot y=BaseGain x=_xvar / lineattrs=GraphData2;;
+549                        %if &Best %then
+550                         seriesplot y=BestGain x=_xvar / lineattrs=GraphData3;;
+551                        seriesplot y=Gain     x=_xvar / lineattrs=GraphData1;
+552                      %end;
+553                      %else %do;
+554                        barchartparm y=Gain     x=_xvar;
+555                        %if &Base %then
+556                         seriesplot y=BaseGain x=_xvar / lineattrs=GraphData2;;
+557                        %if &Best %then
+558                         seriesplot y=BestGain x=_xvar / lineattrs=GraphData3;;
+559                      %end;
+560                      endlayout;
+561
+562                      layout overlay;
+563                        discretelegend "Baseline" "Best";
+564                      endlayout;
+565
+566                 endlayout;
+567              endgraph;
+568              end;
+569              run;
+570
+571           proc template;
+572              define statgraph GainLiftPlot;
+573              mvar _title _yvar _xvar _baseline _best;
+574              begingraph;
+575                 entrytitle _title;
+576                 layout overlay / xaxisopts=(griddisplay=&grid)
+577                        yaxisopts=(display=(line ticks tickvalues) griddisplay=&grid);
+578                   %if %upcase(%substr(&graph,1,1))=L %then %do;
+579                     %if &Base %then
+580                       seriesplot y=_baseline x=_xvar / name="Baseline" legendlabel="Baseline" lineattrs=GraphData2;;
+581                     %if &Best %then
+582                       seriesplot y=_best x=_xvar / name="Best" legendlabel="Best Possible" lineattrs=GraphData3;;
+583                     seriesplot y=_yvar x=_xvar / lineattrs=GraphData1;
+584                   %end;
+585                   %else %do;
+586                     barchartparm y=_yvar x=_xvar;
+587                     %if &Base %then
+588                       seriesplot y=_baseline x=_xvar / name="Baseline" legendlabel="Baseline" lineattrs=GraphData2;;
+589                     %if &Best %then
+590                       seriesplot y=_best x=_xvar / name="Best" legendlabel="Best Possible" lineattrs=GraphData3;;
+591                   %end;
+592                   discretelegend "Baseline" "Best";
+593                 endlayout;
+594              endgraph;
+595              end;
+596              run;
+597
+598           /* Panel of plots requested */
+599           %if %upcase(%substr(&panel,1,1))=Y %then %do;
+600              proc sgrender data=&out template=GainLiftPanel;
+601                run;
+602           %end;
+603
+604           /* Specific plots requested */
+605           %else %if &plots ne %then %do;
+606             %let i=1;
+607             %do %while (%scan(&plots,&i) ne %str() );
+608                %let arg&i=%scan(&plots,&i);
+609                %oneplot(&&arg&i)
+610               %let i=%eval(&i+1);
+611             %end;
+612           %end;
+613
+614           /* All plots, unpaneled, requested */
+615           %else %do;
+616              %oneplot(GA)
+617              %oneplot(CL)
+618              %oneplot(LI)
+619              %oneplot(CC)
+620              %oneplot(PC)
+621              %oneplot(CR)
+622              %oneplot(PR)
+623           %end;
+624
+625           %exit:
+626           options &_opts;
+627           %let time = %sysfunc(round(%sysevalf(%sysfunc(datetime()) - &time), 0.01));
+628           %put NOTE: The GainLift macro used &time seconds.;
+629          %mend GainLift;
+630
+631        *call the macro;
+632        %GainLift(data=stepwisepredicted, response=status, p=p, event="Alive", graphopts=NOGRAPH)
+NOTE: The data set _GAINLIFT was created.
+NOTE: Option _LAST_ changed to _NULL_.
+NOTE: The GainLift macro used 0 seconds.

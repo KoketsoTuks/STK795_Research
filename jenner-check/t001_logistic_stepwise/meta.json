@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_logistic_stepwise",
+  "source_file": "u16288531_Research_Code.sas",
+  "source_blob_sha": "261b650a4ca511cbe7df7b53d0a5bdbf3e60247e",
+  "source_commit": "6cec1e6dc588cfb2eafe4f95c8f3092cd0b769fa",
+  "notes": "Lines 1-79: HEART prep, FREQ/MEANS/CORR/REG, logistic and stepwise logistic with confusion matrix. Only edit: SET SASHELP.HEART -> SET HEART_MOCK (80 deterministic stand-in rows built in autoexec.sas), since the hosted run caps input rows."
+}
